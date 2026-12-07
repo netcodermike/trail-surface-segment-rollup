@@ -1,0 +1,35 @@
+{
+  "length_m": 1000,
+  "segments": [
+    {
+      "id": "G1",
+      "from_m": 0,
+      "to_m": 300.25,
+      "surface": "gravel"
+    },
+    {
+      "id": "G2",
+      "from_m": 275,
+      "to_m": 450,
+      "surface": "gravel"
+    },
+    {
+      "id": "D1",
+      "from_m": 425,
+      "to_m": 600,
+      "surface": "dirt"
+    },
+    {
+      "id": "B1",
+      "from_m": 625,
+      "to_m": 800,
+      "surface": "boardwalk"
+    },
+    {
+      "id": "D2",
+      "from_m": 800,
+      "to_m": 950,
+      "surface": "dirt"
+    }
+  ]
+}
