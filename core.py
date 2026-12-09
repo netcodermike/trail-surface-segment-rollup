@@ -1,16 +1,24 @@
 """Summarize surveyed trail surfaces without double-counting distance."""
 
 from collections import defaultdict
+import csv
 from decimal import Decimal
+from io import StringIO
+import json
+
+MILLIMETER = Decimal("0.001")
 
 
 def distance(value, name):
-    if type(value) not in (int, Decimal) or not 0 <= value <= 1_000_000:
+    if type(value) not in (int, Decimal):
         raise ValueError(f"{name} must be a distance from 0 to 1,000,000 meters")
-    mm = value * 1000
-    if mm != int(mm):
+    meters = Decimal(value)
+    if not meters.is_finite() or not 0 <= meters <= 1_000_000:
+        raise ValueError(f"{name} must be a distance from 0 to 1,000,000 meters")
+    recorded = meters.quantize(MILLIMETER)
+    if recorded != meters:
         raise ValueError(f"{name} must be recorded to a whole millimeter")
-    return int(mm)
+    return int(recorded * 1000)
 
 
 def label(value, name):
@@ -19,7 +27,7 @@ def label(value, name):
     return value
 
 
-def analyze(data):
+def analyze(data, include_spans=False):
     length = distance(data.get("length_m"), "length_m")
     if length == 0 or not isinstance(data.get("segments"), list):
         raise ValueError("provide a positive length_m and a segments list")
@@ -42,6 +50,7 @@ def analyze(data):
     totals = defaultdict(int)
     gaps = []
     overlaps = []
+    spans = []
     conflicted = 0
     boundaries = sorted(events)
     for start, end in zip(boundaries, boundaries[1:]):
@@ -54,17 +63,37 @@ def analyze(data):
         record = {"from_m": start / 1000, "to_m": end / 1000, "length_m": span / 1000}
         surfaces = sorted(set(active.values()))
         if not surfaces:
+            status = "gap"
             gaps.append(record)
         elif len(surfaces) == 1:
+            status = "classified"
             totals[surfaces[0]] += span
         else:
+            status = "conflict"
             conflicted += span
+        if len(active) > 1 or include_spans:
+            segments = sorted(active)
         if len(active) > 1:
-            overlaps.append({**record, "segments": sorted(active), "surfaces": surfaces})
+            overlaps.append({**record, "segments": segments, "surfaces": surfaces})
+        if include_spans:
+            spans.append({**record, "status": status, "segments": segments, "surfaces": surfaces})
     covered = sum(totals.values())
-    return {"length_m": length / 1000, "by_surface_m": {k: v / 1000 for k, v in sorted(totals.items())},
-            "classified_m": covered / 1000, "conflicted_m": conflicted / 1000,
-            "gap_m": (length - covered - conflicted) / 1000, "gaps": gaps, "overlaps": overlaps}
+    report = {"length_m": length / 1000, "by_surface_m": {k: v / 1000 for k, v in sorted(totals.items())},
+              "classified_m": covered / 1000, "conflicted_m": conflicted / 1000,
+              "gap_m": (length - covered - conflicted) / 1000, "gaps": gaps, "overlaps": overlaps}
+    if include_spans:
+        report["spans"] = spans
+    return report
+
+
+def render_csv(report):
+    output = StringIO(newline="")
+    writer = csv.DictWriter(output, ["from_m", "to_m", "length_m", "status", "surfaces", "segments"],
+                            lineterminator="\n")
+    writer.writeheader()
+    for row in report["spans"]:
+        writer.writerow({**row, "surfaces": json.dumps(row["surfaces"]), "segments": json.dumps(row["segments"])})
+    return output.getvalue()
 
 
 def render(report):

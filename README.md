@@ -15,6 +15,10 @@ python check.py
 
 Add `--json` to print the full report as JSON.
 
+Run `python app.py sample.json --csv` to export every consecutive span, including classified
+surfaces, disputed spans, and gaps. Redirect to a file if needed. The `surfaces` and `segments`
+columns contain JSON arrays, keeping labels with commas or quotes unambiguous.
+
 ## Input and interpretation
 
 Set `length_m` for the survey and provide `segments` with a unique `id`, start `from_m`, end `to_m`, and a surface name. Positions increase from zero along the trail. Distances can be fractional meters to millimeter resolution. Segment endpoints may touch.
